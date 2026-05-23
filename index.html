@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Joyride Lifts</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #0a0a0a;
+      color: #111827;
+      overflow-x: hidden;
+    }
+
+    /* ═══════════════════════════════════════════════════
+       VIDEO LAYER  (z 1-2, fixed behind everything)
+    ═══════════════════════════════════════════════════ */
+    #videoWrapper {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: 1;
+      transform: scale(1.05);
+      transform-origin: center center;
+      overflow: hidden;
+    }
+
+    #bgVideo {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      transform: scale(1.35);
+      transform-origin: center center;
+      display: block;
+    }
+
+    #videoGradient {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background: linear-gradient(
+        to bottom,
+        rgba(0,0,0,0.06) 0%,
+        rgba(0,0,0,0)    40%,
+        rgba(0,0,0,0.12) 100%
+      );
+    }
+
+    /* ═══════════════════════════════════════════════════
+       LOADING OVERLAY  (z 300)
+    ═══════════════════════════════════════════════════ */
+    #loadingOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 300;
+      background: #000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      transition: opacity 0.8s ease;
+    }
+    #loadingOverlay.fade {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #loadingText {
+      font-size: 1rem;
+      font-weight: 400;
+      color: rgba(255,255,255,0.65);
+      letter-spacing: 0.12em;
+      font-family: 'Inter', sans-serif;
+    }
+    .loading-bar-track {
+      width: 160px;
+      height: 1px;
+      background: rgba(255,255,255,0.12);
+      border-radius: 1px;
+      overflow: hidden;
+    }
+    #loadingBar {
+      height: 100%;
+      width: 0%;
+      background: rgba(255,255,255,0.6);
+      border-radius: 1px;
+      transition: width 0.3s ease;
+    }
+
+    /* ═══════════════════════════════════════════════════
+       NAVBAR  (z 100, fixed)
+    ═══════════════════════════════════════════════════ */
+    #navbar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 22px 40px;
+      transition: background 0.4s ease, backdrop-filter 0.4s ease;
+    }
+    #navbar.scrolled {
+      background: rgba(10, 10, 10, 0.75);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    .brand {
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: #fff;
+      text-decoration: none;
+      letter-spacing: -0.01em;
+      transition: color 0.4s;
+    }
+    #navbar.scrolled .brand { color: #fff; }
+
+    .desktop-nav { display: flex; gap: 36px; align-items: center; }
+    .nav-link {
+      font-size: 14px; font-weight: 500;
+      color: rgba(255,255,255,0.82);
+      text-decoration: none;
+      transition: color 0.15s;
+      position: relative;
+    }
+    .nav-link::after {
+      content: '';
+      position: absolute;
+      left: 0; bottom: -2px;
+      width: 0; height: 1px;
+      background: currentColor;
+      transition: width 0.2s ease;
+    }
+    .nav-link:hover { color: #fff; }
+    .nav-link:hover::after { width: 100%; }
+    #navbar.scrolled .nav-link { color: rgba(255,255,255,0.82); }
+    #navbar.scrolled .nav-link:hover { color: #fff; }
+
+    .hamburger-btn {
+      display: none; background: none; border: none;
+      cursor: pointer; padding: 4px; color: #fff;
+      transition: color 0.4s;
+    }
+    #navbar.scrolled .hamburger-btn { color: #fff; }
+
+    .mobile-menu {
+      display: none;
+      position: absolute;
+      top: calc(100% + 8px); left: 50%;
+      transform: translateX(-50%);
+      width: calc(100% - 80px);
+      background: rgba(8,8,8,0.94);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-radius: 16px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+      border: 1px solid rgba(255,255,255,0.08);
+      padding: 10px 0;
+    }
+    #navbar.scrolled .mobile-menu {
+      background: rgba(8,8,8,0.94);
+      border-color: rgba(255,255,255,0.08);
+    }
+    .mobile-menu.open { display: block; }
+    .mobile-menu a {
+      display: block; padding: 12px 24px;
+      font-size: 14px; font-weight: 500;
+      color: rgba(255,255,255,0.8);
+      text-decoration: none; transition: background 0.15s;
+    }
+    #navbar.scrolled .mobile-menu a { color: rgba(255,255,255,0.8); }
+    .mobile-menu a:hover { background: rgba(255,255,255,0.06); }
+    #navbar.scrolled .mobile-menu a:hover { background: rgba(0,0,0,0.04); }
+
+    @media (max-width: 767px) {
+      .hamburger-btn { display: flex; align-items: center; }
+      .desktop-nav   { display: none; }
+      #navbar        { padding: 18px 24px; }
+    }
+    @media (min-width: 768px) {
+      .hamburger-btn { display: none; }
+      .desktop-nav   { display: flex; }
+    }
+
+    /* ═══════════════════════════════════════════════════
+       SHARED SECTION TOKENS
+    ═══════════════════════════════════════════════════ */
+    .s-label {
+      display: block;
+      font-size: 10px; font-weight: 600;
+      letter-spacing: 0.2em; text-transform: uppercase;
+      color: rgba(255,255,255,0.45); margin-bottom: 16px;
+    }
+    .s-heading {
+      font-size: clamp(1.9rem, 3.5vw, 2.8rem);
+      font-weight: 300; color: #fff;
+      line-height: 1.12; letter-spacing: -0.03em;
+      margin-bottom: 20px;
+    }
+    .s-body { font-size: 15px; line-height: 1.85; color: rgba(255,255,255,0.65); }
+
+    .reveal {
+      opacity: 0; transform: translateY(24px);
+      transition: opacity 0.65s ease, transform 0.65s ease;
+    }
+    .reveal.visible { opacity: 1; transform: none; }
+    .reveal-delay-1 { transition-delay: 0.10s; }
+    .reveal-delay-2 { transition-delay: 0.20s; }
+    .reveal-delay-3 { transition-delay: 0.32s; }
+
+    /* ═══════════════════════════════════════════════════
+       HERO  (100vh, transparent — video shows through)
+    ═══════════════════════════════════════════════════ */
+    #hero {
+      position: relative;
+      z-index: 3;
+      min-height: 100vh;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 120px 24px 60px;
+    }
+
+    .hero-label {
+      font-size: 0.7rem; font-weight: 600;
+      color: rgba(255,255,255,0.5);
+      letter-spacing: 0.2em; text-transform: uppercase;
+      margin-bottom: 22px;
+    }
+    .hero-h1 {
+      line-height: 0.91;
+      letter-spacing: -0.045em;
+      margin-bottom: 26px;
+    }
+    .hero-line1 {
+      display: block;
+      font-size: clamp(3.8rem, 9vw, 7.5rem);
+      font-weight: 300;
+      color: rgba(255,255,255,0.40);
+    }
+    .hero-line2 {
+      display: block;
+      font-size: clamp(3.8rem, 9vw, 7.5rem);
+      font-weight: 400; color: #fff;
+      margin-top: -0.05em;
+      text-shadow: 0 2px 40px rgba(0,0,0,0.3);
+    }
+    .hero-sub {
+      font-size: clamp(0.95rem, 2vw, 1.1rem);
+      color: rgba(255,255,255,0.55);
+      margin: 0 auto 36px; max-width: 34rem;
+      line-height: 1.7;
+    }
+    .hero-btns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .btn-outline {
+      padding: 10px 24px; border-radius: 9999px;
+      font-size: 13px; font-weight: 500;
+      text-decoration: none; display: inline-block;
+      background: rgba(255,255,255,0.10);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.22);
+      backdrop-filter: blur(8px);
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .btn-outline:hover {
+      background: rgba(255,255,255,0.20);
+      border-color: rgba(255,255,255,0.35);
+    }
+    .btn-solid {
+      padding: 10px 24px; border-radius: 9999px;
+      font-size: 13px; font-weight: 500;
+      text-decoration: none; display: inline-block;
+      background: #fff; color: #0a0a0a;
+      transition: background 0.2s, transform 0.15s;
+    }
+    .btn-solid:hover { background: #e8e8e8; transform: translateY(-1px); }
+
+    /* ═══════════════════════════════════════════════════
+       PAGE SECTIONS  (z 3, gradient band — text readable, video visible)
+    ═══════════════════════════════════════════════════ */
+    .page-section {
+      position: relative;
+      z-index: 3;
+      background: linear-gradient(
+        to bottom,
+        rgba(0,0,0,0)    0%,
+        rgba(0,0,0,0.62) 10%,
+        rgba(0,0,0,0.62) 90%,
+        rgba(0,0,0,0)    100%
+      );
+    }
+
+    /* ═══════════════════════════════════════════════════
+       ABOUT  (100vh, left-aligned)
+    ═══════════════════════════════════════════════════ */
+    #about {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      padding: 100px 80px;
+    }
+    .about-text { max-width: 560px; width: 100%; }
+    .stat-row {
+      display: flex; gap: 40px;
+      margin-top: 44px; padding-top: 36px;
+      border-top: 1px solid rgba(255,255,255,0.12);
+    }
+    .stat-num {
+      display: block; font-size: 2rem; font-weight: 300;
+      color: #fff; letter-spacing: -0.03em;
+    }
+    .stat-lbl {
+      display: block; font-size: 10px; font-weight: 600;
+      color: rgba(255,255,255,0.45); margin-top: 4px;
+      letter-spacing: 0.08em; text-transform: uppercase;
+    }
+    @media (max-width: 600px) { #about { padding: 80px 24px; } }
+
+    /* ═══════════════════════════════════════════════════
+       FEATURES CAROUSEL  (100vh)
+    ═══════════════════════════════════════════════════ */
+    #features {
+      min-height: 100vh;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 80px 0 60px;
+      overflow: hidden;
+    }
+    .features-header {
+      text-align: center; margin-bottom: 48px; padding: 0 24px;
+    }
+    .features-header .s-heading { margin-bottom: 10px; }
+    .features-header .s-body    { max-width: 44ch; margin: 0 auto; }
+
+    .carousel-outer { position: relative; width: 100%; }
+    .carousel-arrow {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      z-index: 30; width: 44px; height: 44px; border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.1);
+      backdrop-filter: blur(8px); color: rgba(255,255,255,0.85);
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      transition: background 0.2s, border-color 0.2s, color 0.2s;
+    }
+    .carousel-arrow:hover {
+      background: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.4); color: #fff;
+    }
+    #arrowPrev { left: 32px; }
+    #arrowNext { right: 32px; }
+
+    .carousel-track-wrap { overflow: hidden; padding: 32px 0; }
+    .carousel-track { position: relative; height: 480px; }
+
+    .f-card {
+      position: absolute; top: 50%; left: 50%; width: 300px;
+      background: #fff; border: 1px solid rgba(0,0,0,0.07);
+      border-radius: 16px; overflow: hidden; cursor: pointer;
+      transition: transform 0.5s cubic-bezier(0.25,0.1,0.25,1),
+                  opacity  0.5s cubic-bezier(0.25,0.1,0.25,1),
+                  box-shadow 0.4s ease;
+    }
+    .f-card-img  { width: 100%; height: 230px; object-fit: cover; display: block; }
+    .f-card-body { padding: 22px 22px 26px; }
+    .f-card-tag  {
+      font-size: 9px; font-weight: 600; letter-spacing: 0.18em;
+      text-transform: uppercase; color: #9ca3af; margin-bottom: 8px; display: block;
+    }
+    .f-card-title {
+      font-size: 0.95rem; font-weight: 500; color: #111827;
+      margin: 0 0 8px; letter-spacing: -0.01em;
+    }
+    .f-card-desc { font-size: 12.5px; line-height: 1.7; color: #6b7280; margin: 0; }
+
+    .carousel-dots { display: flex; gap: 8px; justify-content: center; margin-top: 24px; }
+    .carousel-dots span {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: rgba(255,255,255,0.25); cursor: pointer;
+      transition: background 0.3s, transform 0.3s; display: block;
+    }
+    .carousel-dots span.active { background: #fff; transform: scale(1.4); }
+
+    /* ═══════════════════════════════════════════════════
+       CONTACT  (100vh, split)
+    ═══════════════════════════════════════════════════ */
+    #contact {
+      display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh;
+    }
+    .contact-form-col {
+      padding: 100px 60px 80px 80px;
+      display: flex; flex-direction: column; justify-content: center;
+      border-right: 1px solid rgba(255,255,255,0.1);
+    }
+    .contact-loc-col {
+      padding: 100px 80px 80px 60px;
+      display: flex; flex-direction: column; justify-content: center;
+    }
+    .cf { display: flex; flex-direction: column; gap: 14px; margin-top: 32px; }
+    .cf-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .cf-field { display: flex; flex-direction: column; gap: 7px; }
+    .cf-field label {
+      font-size: 10px; font-weight: 600; letter-spacing: 0.12em;
+      text-transform: uppercase; color: rgba(255,255,255,0.45);
+    }
+    .cf-field input, .cf-field textarea {
+      background: #fff; border: 1px solid rgba(0,0,0,0.1);
+      border-radius: 10px; padding: 11px 14px;
+      font-size: 13.5px; color: #111827;
+      font-family: 'Inter', sans-serif; outline: none;
+      transition: border-color 0.2s; resize: none;
+    }
+    .cf-field input::placeholder, .cf-field textarea::placeholder { color: #d1d5db; }
+    .cf-field input:focus, .cf-field textarea:focus { border-color: rgba(0,0,0,0.28); }
+    .btn-submit {
+      align-self: flex-start; margin-top: 4px;
+      padding: 11px 28px; border-radius: 9999px; border: none;
+      cursor: pointer; font-size: 13px; font-weight: 500;
+      font-family: 'Inter', sans-serif;
+      background: #202A36; color: #fff;
+      transition: background 0.2s, transform 0.15s;
+    }
+    .btn-submit:hover { background: #1a2229; transform: translateY(-1px); }
+
+    .loc-items { display: flex; flex-direction: column; gap: 28px; margin-top: 32px; }
+    .loc-item  { display: flex; gap: 16px; align-items: flex-start; }
+    .loc-icon  {
+      width: 36px; height: 36px; flex-shrink: 0;
+      border-radius: 9px; border: 1px solid rgba(255,255,255,0.15);
+      background: rgba(255,255,255,0.06);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .loc-icon svg { width: 14px; height: 14px; stroke: rgba(255,255,255,0.7); }
+    .loc-text-head {
+      font-size: 10px; font-weight: 600; letter-spacing: 0.12em;
+      text-transform: uppercase; color: rgba(255,255,255,0.45); margin: 0 0 4px;
+    }
+    .loc-text-body { font-size: 13.5px; line-height: 1.65; color: rgba(255,255,255,0.75); margin: 0; }
+
+    @media (max-width: 900px) {
+      #contact { grid-template-columns: 1fr; min-height: auto; }
+      .contact-form-col { padding: 80px 32px 48px; border-right: none; border-bottom: 1px solid rgba(255,255,255,0.1); }
+      .contact-loc-col  { padding: 48px 32px 80px; }
+      .cf-row { grid-template-columns: 1fr; }
+    }
+
+    /* ═══════════════════════════════════════════════════
+       FOOTER
+    ═══════════════════════════════════════════════════ */
+    #footer {
+      position: relative; z-index: 3;
+      background: transparent;
+      border-top: 1px solid rgba(255,255,255,0.1);
+      padding: 52px 0 36px;
+    }
+    .footer-inner { max-width: 80rem; margin: 0 auto; padding: 0 40px; }
+    .footer-top {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 28px;
+      padding-bottom: 36px; border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .footer-brand {
+      font-size: 1.05rem; font-weight: 600;
+      color: #fff; text-decoration: none; letter-spacing: -0.01em;
+    }
+    .footer-links { display: flex; gap: 28px; flex-wrap: wrap; }
+    .footer-links a {
+      font-size: 13px; font-weight: 500; color: rgba(255,255,255,0.5);
+      text-decoration: none; transition: color 0.15s;
+    }
+    .footer-links a:hover { color: #fff; }
+    .footer-socials { display: flex; gap: 12px; }
+    .social-btn {
+      width: 34px; height: 34px; border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.15);
+      display: flex; align-items: center; justify-content: center;
+      color: rgba(255,255,255,0.5); text-decoration: none;
+      transition: border-color 0.2s, color 0.2s;
+    }
+    .social-btn:hover { border-color: rgba(255,255,255,0.35); color: #fff; }
+    .footer-bottom {
+      padding-top: 24px; display: flex; align-items: center;
+      justify-content: space-between; flex-wrap: wrap; gap: 14px;
+    }
+    .footer-copy  { font-size: 12px; color: rgba(255,255,255,0.35); }
+    .footer-legal { display: flex; gap: 20px; }
+    .footer-legal a {
+      font-size: 12px; color: rgba(255,255,255,0.35); text-decoration: none; transition: color 0.15s;
+    }
+    .footer-legal a:hover { color: rgba(255,255,255,0.6); }
+
+    @media (max-width: 600px) {
+      .footer-top    { flex-direction: column; align-items: flex-start; }
+      .footer-bottom { flex-direction: column; }
+      .footer-inner  { padding: 0 24px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ── LOADING OVERLAY ───────────────────────────────────────────── -->
+  <div id="loadingOverlay">
+    <p id="loadingText">Loading&ensp;<span id="loadingPct">0%</span></p>
+    <div class="loading-bar-track">
+      <div id="loadingBar"></div>
+    </div>
+  </div>
+
+  <!-- ── FIXED VIDEO BACKGROUND ────────────────────────────────────── -->
+  <div id="videoWrapper">
+    <video id="bgVideo" muted playsinline preload="auto"></video>
+  </div>
+  <div id="videoGradient"></div>
+
+  <!-- ── NAVBAR ────────────────────────────────────────────────────── -->
+  <nav id="navbar">
+    <a href="#hero" class="brand">Joyride Lifts</a>
+    <div class="desktop-nav">
+      <a href="#about"    class="nav-link">Story</a>
+      <a href="#features" class="nav-link">Benefits</a>
+      <a href="#contact"  class="nav-link">Rates</a>
+      <a href="#contact"  class="nav-link">FAQ</a>
+      <a href="#contact"  class="nav-link">Contact</a>
+    </div>
+    <button class="hamburger-btn" id="menuBtn" aria-label="Toggle menu">
+      <svg id="iconMenu" xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/>
+      </svg>
+      <svg id="iconX" xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+      </svg>
+    </button>
+    <div class="mobile-menu" id="mobileMenu">
+      <a href="#about">Story</a><a href="#features">Benefits</a>
+      <a href="#contact">Rates</a><a href="#contact">FAQ</a><a href="#contact">Contact</a>
+    </div>
+  </nav>
+
+  <!-- ── HERO  (transparent — video shows through) ─────────────────── -->
+  <section id="hero">
+    <div style="max-width:56rem; width:100%;">
+      <p class="hero-label reveal">Premium Rides</p>
+      <h1 class="hero-h1 reveal reveal-delay-1">
+        <span class="hero-line1">Premium.</span>
+        <span class="hero-line2">Accessible.</span>
+      </h1>
+      <p class="hero-sub reveal reveal-delay-2">Your dedication deserves recognition.</p>
+      <div class="hero-btns reveal reveal-delay-3">
+        <a href="#about"   class="btn-outline">Discover</a>
+        <a href="#contact" class="btn-solid">Book Now</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── ABOUT ─────────────────────────────────────────────────────── -->
+  <section id="about" class="page-section">
+    <div class="about-text">
+      <div class="reveal">
+        <span class="s-label">About Us</span>
+        <h2 class="s-heading">Built for those<br/>who keep moving.</h2>
+        <p class="s-body">
+          Joyride Lifts was founded on a simple belief — premium transportation
+          shouldn't come with premium barriers. We provide clean, comfortable,
+          professionally driven van rides for individuals and groups who expect
+          more from every mile.
+        </p>
+        <p class="s-body" style="margin-top:14px;">
+          Whether it's an early airport run or a late-night return, we show up
+          on time, every time, with a vehicle that reflects the standard you hold
+          yourself to.
+        </p>
+      </div>
+      <div class="stat-row reveal reveal-delay-1">
+        <div><span class="stat-num">1,200+</span><span class="stat-lbl">Rides completed</span></div>
+        <div><span class="stat-num">4.9★</span><span class="stat-lbl">Avg rating</span></div>
+        <div><span class="stat-num">3 yrs</span><span class="stat-lbl">In service</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── FEATURES CAROUSEL ─────────────────────────────────────────── -->
+  <section id="features" class="page-section">
+    <div class="features-header reveal">
+      <span class="s-label" style="text-align:center;">What We Offer</span>
+      <h2 class="s-heading" style="text-align:center;">
+        Everything you need,<br/>nothing you don't.
+      </h2>
+      <p class="s-body" style="text-align:center;">Six reasons riders choose Joyride Lifts.</p>
+    </div>
+    <div class="carousel-outer reveal reveal-delay-1">
+      <button class="carousel-arrow" id="arrowPrev" aria-label="Previous">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <button class="carousel-arrow" id="arrowNext" aria-label="Next">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+      <div class="carousel-track-wrap">
+        <div class="carousel-track" id="carouselTrack"></div>
+      </div>
+      <div class="carousel-dots" id="carouselDots"></div>
+    </div>
+  </section>
+
+  <!-- ── CONTACT ───────────────────────────────────────────────────── -->
+  <section id="contact" class="page-section">
+    <div class="contact-form-col">
+      <div class="reveal">
+        <span class="s-label">Get In Touch</span>
+        <h2 class="s-heading">Ready to ride?<br/>Let's talk.</h2>
+        <p class="s-body">Book a ride, ask a question, or tell us about a group need. We respond within the hour.</p>
+      </div>
+      <form class="cf" onsubmit="return false;">
+        <div class="cf-row reveal reveal-delay-1">
+          <div class="cf-field"><label>First name</label><input type="text" placeholder="Alex" /></div>
+          <div class="cf-field"><label>Last name</label><input type="text" placeholder="Johnson" /></div>
+        </div>
+        <div class="cf-field reveal reveal-delay-1"><label>Email</label><input type="email" placeholder="alex@example.com" /></div>
+        <div class="cf-field reveal reveal-delay-2"><label>Phone</label><input type="tel" placeholder="(555) 000-0000" /></div>
+        <div class="cf-field reveal reveal-delay-2"><label>Message</label><textarea rows="3" placeholder="Tell us about your ride..."></textarea></div>
+        <div class="reveal reveal-delay-3"><button type="submit" class="btn-submit">Send Message</button></div>
+      </form>
+    </div>
+    <div class="contact-loc-col">
+      <div class="reveal">
+        <span class="s-label">Find Us</span>
+        <h2 class="s-heading">Our location<br/>&amp; hours.</h2>
+      </div>
+      <div class="loc-items">
+        <div class="loc-item reveal reveal-delay-1">
+          <div class="loc-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>
+          </div>
+          <div><p class="loc-text-head">Address</p><p class="loc-text-body">123 Ridgeway Blvd<br/>Your City, ST 00000</p></div>
+        </div>
+        <div class="loc-item reveal reveal-delay-1">
+          <div class="loc-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.6 1.18h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.77a16 16 0 0 0 6.29 6.29l.95-.96a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+          </div>
+          <div><p class="loc-text-head">Phone</p><p class="loc-text-body">(555) 000-0000</p></div>
+        </div>
+        <div class="loc-item reveal reveal-delay-2">
+          <div class="loc-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+          </div>
+          <div><p class="loc-text-head">Email</p><p class="loc-text-body">rides@joyrifelifts.com</p></div>
+        </div>
+        <div class="loc-item reveal reveal-delay-2">
+          <div class="loc-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </div>
+          <div><p class="loc-text-head">Hours</p><p class="loc-text-body">Monday – Sunday<br/>6:00 AM – 11:00 PM</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── FOOTER ────────────────────────────────────────────────────── -->
+  <footer id="footer">
+    <div class="footer-inner">
+      <div class="footer-top">
+        <a href="#hero" class="footer-brand">Joyride Lifts</a>
+        <nav class="footer-links">
+          <a href="#about">Story</a><a href="#features">Benefits</a>
+          <a href="#contact">Rates</a><a href="#contact">FAQ</a><a href="#contact">Contact</a>
+        </nav>
+        <div class="footer-socials">
+          <a href="#" class="social-btn" aria-label="Instagram">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="0.5" fill="currentColor"/></svg>
+          </a>
+          <a href="#" class="social-btn" aria-label="X">
+            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.746l7.73-8.835L1.254 2.25H8.08l4.259 5.63zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+          </a>
+          <a href="#" class="social-btn" aria-label="Facebook">
+            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>
+          </a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p class="footer-copy">© 2025 Joyride Lifts. All rights reserved.</p>
+        <div class="footer-legal"><a href="#">Privacy Policy</a><a href="#">Terms of Service</a></div>
+      </div>
+    </div>
+  </footer>
+
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       SCRIPTS
+  ═══════════════════════════════════════════════════════════════ -->
+  <!-- hls.js for HLS playback (Safari uses native) -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.8/dist/hls.min.js"></script>
+  <!-- GSAP for mouse parallax only -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+
+  <script>
+
+    /* ════════════════════════════════════════════════════════════════
+       VIDEO SOURCE
+       ─ Swap VIDEO_SRC to your .m3u8 URL when you have the HLS stream.
+       ─ An .mp4 path falls back to direct assignment (no HLS).
+    ════════════════════════════════════════════════════════════════ */
+    const VIDEO_SRC = 'vanVideo.mp4';
+
+    /* ── Refs ─────────────────────────────────────────────────────── */
+    const video          = document.getElementById('bgVideo');
+    const videoWrapper   = document.getElementById('videoWrapper');
+    const loadingOverlay = document.getElementById('loadingOverlay');
+    const loadingPct     = document.getElementById('loadingPct');
+    const loadingBar     = document.getElementById('loadingBar');
+
+    /* ── Update loading UI ────────────────────────────────────────── */
+    function setProgress(pct) {
+      const clamped = Math.min(Math.round(pct), 99);
+      loadingPct.textContent = clamped + '%';
+      loadingBar.style.width = clamped + '%';
+    }
+
+    function onCanPlay() {
+      loadingPct.textContent = '100%';
+      loadingBar.style.width = '100%';
+      setTimeout(() => {
+        loadingOverlay.classList.add('fade');
+        setTimeout(() => { loadingOverlay.style.display = 'none'; }, 850);
+      }, 400);
+    }
+
+    /* ── RAF seek loop — one seek attempt per display frame, fastSeek when available */
+    let targetTime = 0;
+
+    (function seekLoop() {
+      if (
+        video.readyState >= 2 &&
+        !video.seeking &&
+        Math.abs(video.currentTime - targetTime) > 0.001
+      ) {
+        video.fastSeek ? video.fastSeek(targetTime) : (video.currentTime = targetTime);
+      }
+      requestAnimationFrame(seekLoop);
+    })();
+
+    /* ── Initialise video source ──────────────────────────────────── */
+    const isHLS = VIDEO_SRC.endsWith('.m3u8');
+
+    if (isHLS && Hls.isSupported()) {
+
+      const hls = new Hls({
+        maxBufferLength:    120,
+        maxMaxBufferLength: 600,
+        maxBufferSize:      200 * 1024 * 1024,
+        startPosition:      0,
+        capLevelToPlayerSize: false,
+        startLevel:         -1,
+        autoStartLoad:      true,
+      });
+
+      hls.loadSource(VIDEO_SRC);
+      hls.attachMedia(video);
+
+      /* Force highest quality immediately */
+      hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        const maxLevel = hls.levels.length - 1;
+        hls.currentLevel = maxLevel;
+        hls.startLevel   = maxLevel;
+      });
+
+      /* Buffer progress via fragment events */
+      hls.on(Hls.Events.FRAG_BUFFERED, () => {
+        if (video.buffered.length && video.duration) {
+          const bufferedEnd = video.buffered.end(video.buffered.length - 1);
+          setProgress((bufferedEnd / video.duration) * 100);
+        }
+      });
+
+    } else if (isHLS && video.canPlayType('application/vnd.apple.mpegurl')) {
+      /* Safari — native HLS */
+      video.src = VIDEO_SRC;
+      video.addEventListener('progress', () => {
+        if (video.buffered.length && video.duration) {
+          const bufferedEnd = video.buffered.end(video.buffered.length - 1);
+          setProgress((bufferedEnd / video.duration) * 100);
+        }
+      });
+
+    } else {
+      /* Direct MP4 (or any non-HLS source) */
+      video.src = VIDEO_SRC;
+      video.addEventListener('progress', () => {
+        if (video.buffered.length && video.duration) {
+          const bufferedEnd = video.buffered.end(video.buffered.length - 1);
+          setProgress((bufferedEnd / video.duration) * 100);
+        }
+      });
+    }
+
+    video.addEventListener('canplay', onCanPlay);
+
+    /* ── Direct scroll listener — zero latency, no middleware ───── */
+    window.addEventListener('scroll', () => {
+      const scrolled = window.scrollY;
+      const total    = document.documentElement.scrollHeight - window.innerHeight;
+      if (video.duration && total > 0) targetTime = (scrolled / total) * video.duration;
+    }, { passive: true });
+
+    /* ── Mouse parallax on video wrapper ─────────────────────────── */
+    document.addEventListener('mousemove', (e) => {
+      const moveX = (e.clientX / window.innerWidth  - 0.5) * 2;
+      const moveY = (e.clientY / window.innerHeight - 0.5) * 2;
+      gsap.to(videoWrapper, {
+        x: moveX * -30,
+        y: moveY * -30,
+        duration: 1.5,
+        ease: 'power2.out',
+      });
+    });
+
+    /* ── Navbar scroll state ──────────────────────────────────────── */
+    const navbar = document.getElementById('navbar');
+    window.addEventListener('scroll', () => {
+      navbar.classList.toggle('scrolled', window.scrollY > window.innerHeight * 0.85);
+    }, { passive: true });
+
+    /* ── Reveal on scroll ─────────────────────────────────────────── */
+    const revealObserver = new IntersectionObserver(
+      entries => entries.forEach(e => {
+        if (e.isIntersecting) { e.target.classList.add('visible'); revealObserver.unobserve(e.target); }
+      }),
+      { threshold: 0.08 }
+    );
+    document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
+
+    /* ── Mobile menu ──────────────────────────────────────────────── */
+    const menuBtn    = document.getElementById('menuBtn');
+    const mobileMenu = document.getElementById('mobileMenu');
+    const iconMenu   = document.getElementById('iconMenu');
+    const iconX      = document.getElementById('iconX');
+    menuBtn.addEventListener('click', () => {
+      const open = mobileMenu.classList.toggle('open');
+      iconMenu.style.display = open ? 'none'  : 'block';
+      iconX.style.display    = open ? 'block' : 'none';
+    });
+    mobileMenu.querySelectorAll('a').forEach(a => a.addEventListener('click', () => {
+      mobileMenu.classList.remove('open');
+      iconMenu.style.display = 'block'; iconX.style.display = 'none';
+    }));
+
+    /* ════════════════════════════════════════════════════════════════
+       FEATURES CAROUSEL
+    ════════════════════════════════════════════════════════════════ */
+    const FEATURES = [
+      { tag: 'Fleet',       title: 'Premium Vehicles',     img: 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=700&q=80',  desc: 'Every van is less than three years old, professionally detailed, and outfitted for comfort — heated seats, climate control, quiet cabins.' },
+      { tag: 'Drivers',     title: 'Expert Drivers',       img: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=700&q=80', desc: 'All drivers are background-checked, licensed, and trained. Courteous, punctual, and discreet — professionals who take pride in the ride.' },
+      { tag: 'Booking',     title: 'Seamless Booking',     img: 'https://images.unsplash.com/photo-1512314889357-e157c22f938d?w=700&q=80', desc: 'Reserve your ride in under two minutes from any device. Instant confirmation, calendar sync, easy modifications — no app needed.' },
+      { tag: 'Reliability', title: 'On-Time, Every Time',  img: 'https://images.unsplash.com/photo-1519003722824-194d4455a60c?w=700&q=80', desc: 'We track real-time traffic and adjust departure windows so you always arrive on schedule. Late due to our fault? Next ride is on us.' },
+      { tag: 'Groups',      title: 'Group Travel',         img: 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=700&q=80', desc: 'Spacious vans seat up to 10 passengers. Perfect for team events, family trips, airport runs, and corporate transfers.' },
+      { tag: 'Support',     title: '24/7 Support',         img: 'https://images.unsplash.com/photo-1423666639041-f56000c27a9a?w=700&q=80', desc: 'A real person is always available — by call or text, any hour. Because your schedule doesn\'t stop at 9 pm, and neither do we.' },
+    ];
+
+    const CARD_STEP = 336;
+    let activeIdx   = 0;
+    const track     = document.getElementById('carouselTrack');
+    const dotsEl    = document.getElementById('carouselDots');
+
+    FEATURES.forEach((f, i) => {
+      const card = document.createElement('div');
+      card.className = 'f-card';
+      card.innerHTML = `<img class="f-card-img" src="${f.img}" alt="${f.title}" loading="lazy" />
+        <div class="f-card-body">
+          <span class="f-card-tag">${f.tag}</span>
+          <h3 class="f-card-title">${f.title}</h3>
+          <p class="f-card-desc">${f.desc}</p>
+        </div>`;
+      card.addEventListener('click', () => setActive(i));
+      track.appendChild(card);
+      const dot = document.createElement('span');
+      dot.addEventListener('click', () => setActive(i));
+      dotsEl.appendChild(dot);
+    });
+
+    function setActive(idx) {
+      const n = FEATURES.length;
+      activeIdx = ((idx % n) + n) % n;
+      renderCarousel();
+    }
+
+    function renderCarousel() {
+      const cards = track.querySelectorAll('.f-card');
+      const dots  = dotsEl.querySelectorAll('span');
+      const n     = FEATURES.length;
+      cards.forEach((card, i) => {
+        let rel = ((i - activeIdx) % n + n) % n;
+        if (rel > n / 2) rel -= n;
+        const abs    = Math.abs(rel);
+        const offset = rel * CARD_STEP;
+        let scale, opacity, zIndex, shadow;
+        if (abs === 0) {
+          scale = 1; opacity = 1; zIndex = 10; shadow = '0 16px 48px rgba(0,0,0,0.13)';
+        } else if (abs === 1) {
+          scale = 0.87; opacity = 0.52; zIndex = 5; shadow = 'none';
+        } else {
+          scale = 0.75; opacity = 0; zIndex = 1; shadow = 'none';
+        }
+        card.style.transform     = `translate(calc(-50% + ${offset}px), -50%) scale(${scale})`;
+        card.style.opacity       = opacity;
+        card.style.zIndex        = zIndex;
+        card.style.boxShadow     = shadow;
+        card.style.pointerEvents = abs <= 1 ? 'auto' : 'none';
+      });
+      dots.forEach((d, i) => d.classList.toggle('active', i === activeIdx));
+    }
+
+    document.getElementById('arrowPrev').addEventListener('click', () => setActive(activeIdx - 1));
+    document.getElementById('arrowNext').addEventListener('click', () => setActive(activeIdx + 1));
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowLeft')  setActive(activeIdx - 1);
+      if (e.key === 'ArrowRight') setActive(activeIdx + 1);
+    });
+    let touchStartX = 0;
+    track.addEventListener('touchstart', e => { touchStartX = e.touches[0].clientX; }, { passive: true });
+    track.addEventListener('touchend',   e => {
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      if (Math.abs(dx) > 40) setActive(activeIdx + (dx < 0 ? 1 : -1));
+    });
+    renderCarousel();
+  </script>
+</body>
+</html>
