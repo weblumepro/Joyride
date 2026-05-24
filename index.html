@@ -32,12 +32,9 @@
       overflow: hidden;
     }
 
-    #bgVideo {
-      width: 100%; height: 100%;
-      object-fit: cover;
-      transform: scale(1.35);
-      transform-origin: center center;
+    #bgCanvas {
       display: block;
+      width: 100%; height: 100%;
     }
 
     #videoGradient {
@@ -516,7 +513,7 @@
 
   <!-- ── FIXED VIDEO BACKGROUND ────────────────────────────────────── -->
   <div id="videoWrapper">
-    <video id="bgVideo" muted playsinline preload="auto"></video>
+    <canvas id="bgCanvas"></canvas>
   </div>
   <div id="videoGradient"></div>
 
@@ -694,35 +691,39 @@
   <!-- ═══════════════════════════════════════════════════════════════
        SCRIPTS
   ═══════════════════════════════════════════════════════════════ -->
-  <!-- hls.js for HLS playback (Safari uses native) -->
-  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.8/dist/hls.min.js"></script>
-  <!-- GSAP for mouse parallax only -->
+  <!-- GSAP for mouse parallax -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 
   <script>
 
     /* ════════════════════════════════════════════════════════════════
-       VIDEO SOURCE
-       ─ Swap VIDEO_SRC to your .m3u8 URL when you have the HLS stream.
-       ─ An .mp4 path falls back to direct assignment (no HLS).
+       IMAGE SEQUENCE SCROLL ANIMATION
     ════════════════════════════════════════════════════════════════ */
-    const VIDEO_SRC = 'vanVideo.mp4';
 
     /* ── Refs ─────────────────────────────────────────────────────── */
-    const video          = document.getElementById('bgVideo');
-    const videoWrapper   = document.getElementById('videoWrapper');
+    const canvas         = document.getElementById('bgCanvas');
+    const ctx            = canvas.getContext('2d');
+    const canvasWrapper  = document.getElementById('videoWrapper');
     const loadingOverlay = document.getElementById('loadingOverlay');
     const loadingPct     = document.getElementById('loadingPct');
     const loadingBar     = document.getElementById('loadingBar');
 
-    /* ── Update loading UI ────────────────────────────────────────── */
+    /* ── Canvas sizing — fills screen, redraws on resize ─────────── */
+    function resizeCanvas() {
+      canvas.width  = window.innerWidth;
+      canvas.height = window.innerHeight;
+      drawFrame();
+    }
+    window.addEventListener('resize', resizeCanvas, { passive: true });
+
+    /* ── Loading UI ───────────────────────────────────────────────── */
     function setProgress(pct) {
       const clamped = Math.min(Math.round(pct), 99);
       loadingPct.textContent = clamped + '%';
       loadingBar.style.width = clamped + '%';
     }
 
-    function onCanPlay() {
+    function onAllLoaded() {
       loadingPct.textContent = '100%';
       loadingBar.style.width = '100%';
       setTimeout(() => {
@@ -731,88 +732,52 @@
       }, 400);
     }
 
-    /* ── RAF seek loop — one seek attempt per display frame, fastSeek when available */
-    let targetTime = 0;
+    /* ── Image sequence ───────────────────────────────────────────── */
+    const TOTAL_FRAMES = 241;
+    const frames       = new Array(TOTAL_FRAMES);
+    let loadedCount    = 0;
+    let currentFrame   = 0;
 
-    (function seekLoop() {
-      if (
-        video.readyState >= 2 &&
-        !video.seeking &&
-        Math.abs(video.currentTime - targetTime) > 0.001
-      ) {
-        video.fastSeek ? video.fastSeek(targetTime) : (video.currentTime = targetTime);
-      }
-      requestAnimationFrame(seekLoop);
-    })();
-
-    /* ── Initialise video source ──────────────────────────────────── */
-    const isHLS = VIDEO_SRC.endsWith('.m3u8');
-
-    if (isHLS && Hls.isSupported()) {
-
-      const hls = new Hls({
-        maxBufferLength:    120,
-        maxMaxBufferLength: 600,
-        maxBufferSize:      200 * 1024 * 1024,
-        startPosition:      0,
-        capLevelToPlayerSize: false,
-        startLevel:         -1,
-        autoStartLoad:      true,
-      });
-
-      hls.loadSource(VIDEO_SRC);
-      hls.attachMedia(video);
-
-      /* Force highest quality immediately */
-      hls.on(Hls.Events.MANIFEST_PARSED, () => {
-        const maxLevel = hls.levels.length - 1;
-        hls.currentLevel = maxLevel;
-        hls.startLevel   = maxLevel;
-      });
-
-      /* Buffer progress via fragment events */
-      hls.on(Hls.Events.FRAG_BUFFERED, () => {
-        if (video.buffered.length && video.duration) {
-          const bufferedEnd = video.buffered.end(video.buffered.length - 1);
-          setProgress((bufferedEnd / video.duration) * 100);
-        }
-      });
-
-    } else if (isHLS && video.canPlayType('application/vnd.apple.mpegurl')) {
-      /* Safari — native HLS */
-      video.src = VIDEO_SRC;
-      video.addEventListener('progress', () => {
-        if (video.buffered.length && video.duration) {
-          const bufferedEnd = video.buffered.end(video.buffered.length - 1);
-          setProgress((bufferedEnd / video.duration) * 100);
-        }
-      });
-
-    } else {
-      /* Direct MP4 (or any non-HLS source) */
-      video.src = VIDEO_SRC;
-      video.addEventListener('progress', () => {
-        if (video.buffered.length && video.duration) {
-          const bufferedEnd = video.buffered.end(video.buffered.length - 1);
-          setProgress((bufferedEnd / video.duration) * 100);
-        }
-      });
+    function drawFrame() {
+      const img = frames[currentFrame];
+      if (!img || !img.complete || !img.naturalWidth) return;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     }
 
-    video.addEventListener('canplay', onCanPlay);
+    for (let i = 0; i < TOTAL_FRAMES; i++) {
+      const img = new Image();
+      img.src   = `scroll/ezgif-frame-${String(i + 1).padStart(3, '0')}.jpg`;
+      img.onload = () => {
+        loadedCount++;
+        setProgress((loadedCount / TOTAL_FRAMES) * 100);
+        if (loadedCount === 1) resizeCanvas();       // show frame 1 immediately
+        if (loadedCount === TOTAL_FRAMES) onAllLoaded();
+      };
+      frames[i] = img;
+    }
 
-    /* ── Direct scroll listener — zero latency, no middleware ───── */
+    /* ── Scroll drives frame index ────────────────────────────────── */
+    let targetFrame = 0;
     window.addEventListener('scroll', () => {
-      const scrolled = window.scrollY;
-      const total    = document.documentElement.scrollHeight - window.innerHeight;
-      if (video.duration && total > 0) targetTime = (scrolled / total) * video.duration;
+      const total   = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = total > 0 ? window.scrollY / total : 0;
+      targetFrame   = Math.round(progress * (TOTAL_FRAMES - 1));
     }, { passive: true });
+
+    /* ── RAF draw loop — redraws only when frame changes ─────────── */
+    (function drawLoop() {
+      if (targetFrame !== currentFrame) {
+        currentFrame = targetFrame;
+        drawFrame();
+      }
+      requestAnimationFrame(drawLoop);
+    })();
 
     /* ── Mouse parallax on video wrapper ─────────────────────────── */
     document.addEventListener('mousemove', (e) => {
       const moveX = (e.clientX / window.innerWidth  - 0.5) * 2;
       const moveY = (e.clientY / window.innerHeight - 0.5) * 2;
-      gsap.to(videoWrapper, {
+      gsap.to(canvasWrapper, {
         x: moveX * -30,
         y: moveY * -30,
         duration: 1.5,
